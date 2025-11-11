@@ -196,8 +196,7 @@
     <div class="game-container">
         <div class="header">
             <h1>♛ 체스 서바이벌</h1>
-            <div class="score" id="score">0</div>
-            <div id="itemStatus" style="margin-top: 10px; font-size: 18px; color: #666;"></div>
+            <div class="score" id="score">Score: 0</div>
         </div>
 
         <div class="board" id="board"></div>
@@ -245,16 +244,12 @@
         let enemies = [];
         let score = 0;
         let validMoves = [];
-        let currentItem = null; // 현재 보유중인 아이템
-        let shieldActive = false; // 방어막 활성화 여부
         let showMoves = false; // 이동 가능 범위 표시 여부
 
         function initGame() {
             board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
             enemies = [];
             score = 0;
-            currentItem = null;
-            shieldActive = false;
             showMoves = false;
             
             // 플레이어 랜덤 배치
@@ -294,29 +289,7 @@
             enemies.push(enemy);
             board[spot.y][spot.x] = { type: 'enemy', piece: pieceType };
             
-            // 적 생성 후 10% 확률로 아이템 생성
-            spawnItem();
-            
             return true;
-        }
-
-        function spawnItem() {
-            // 10% 확률
-            if (Math.random() > 0.1) return;
-            
-            const emptySpots = [];
-            for (let y = 0; y < BOARD_SIZE; y++) {
-                for (let x = 0; x < BOARD_SIZE; x++) {
-                    if (!board[y][x]) {
-                        emptySpots.push({ x, y });
-                    }
-                }
-            }
-
-            if (emptySpots.length === 0) return;
-
-            const spot = emptySpots[Math.floor(Math.random() * emptySpots.length)];
-            board[spot.y][spot.x] = { type: 'item', item: 'shield' };
         }
 
         function getValidMoves(x, y, pieceType) {
@@ -411,21 +384,10 @@
             if (targetCell && targetCell.type === 'enemy') {
                 // 적 제거
                 enemies = enemies.filter(e => !(e.x === x && e.y === y));
+                // 점수 증가 (적 처치시에만)
+                score++;
+                updateScore();
                 updateStatus('적을 처치했습니다!');
-            }
-            
-            // 아이템 획득 확인
-            if (targetCell && targetCell.type === 'item') {
-                // 기존 아이템 효과 제거
-                currentItem = null;
-                shieldActive = false;
-                
-                // 새 아이템 획득
-                if (targetCell.item === 'shield') {
-                    currentItem = 'shield';
-                    shieldActive = true;
-                    updateStatus('🛡️ 방어막을 획득했습니다!');
-                }
             }
             
             // 새 위치로 이동
@@ -433,21 +395,10 @@
             player.y = y;
             board[y][x] = { type: 'player', piece: player.type };
             
-            // 점수 증가
-            score++;
-            updateScore();
-            
             // 공격 범위 체크
             if (isUnderAttack(x, y)) {
-                if (shieldActive) {
-                    // 방어막으로 방어
-                    shieldActive = false;
-                    currentItem = null;
-                    updateStatus('🛡️ 방어막이 공격을 막았습니다!');
-                } else {
-                    gameOver('적의 공격 범위로 이동했습니다!');
-                    return;
-                }
+                gameOver('적의 공격 범위로 이동했습니다!');
+                return;
             }
             
             // 새 적 생성
@@ -484,10 +435,6 @@
                             cell.classList.add(board[y][x].type);
                             cell.onclick = () => toggleMoves();
                             cell.style.cursor = 'pointer';
-                        } else if (board[y][x].type === 'item') {
-                            // 아이템 표시
-                            cell.textContent = '🛡️';
-                            cell.style.fontSize = 'clamp(24px, 6vw, 36px)';
                         } else {
                             // 적 기물
                             cell.textContent = board[y][x].piece;
@@ -501,16 +448,7 @@
         }
 
         function updateScore() {
-            document.getElementById('score').textContent = score;
-            
-            // 아이템 상태 표시
-            const itemStatus = document.getElementById('itemStatus');
-            if (shieldActive) {
-                itemStatus.textContent = '🛡️ 방어막 보유중';
-                itemStatus.style.color = '#4CAF50';
-            } else {
-                itemStatus.textContent = '';
-            }
+            document.getElementById('score').textContent = 'Score: ' + score;
         }
 
         function updateStatus(message) {
@@ -519,7 +457,7 @@
 
         function gameOver(reason) {
             document.getElementById('gameOverReason').textContent = reason;
-            document.getElementById('finalScore').textContent = score + '점';
+            document.getElementById('finalScore').textContent = 'Score: ' + score;
             document.getElementById('gameOver').classList.add('show');
         }
 
