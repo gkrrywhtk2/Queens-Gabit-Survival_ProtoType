@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>체스 서바이벌 게임</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .score {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 4px;
+            background: #333;
+            padding: 4px;
+            border-radius: 10px;
+            margin: 0 auto;
+            max-width: 400px;
+            aspect-ratio: 1;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(32px, 8vw, 48px);
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .cell.light {
+            background: #f0d9b5;
+        }
+
+        .cell.dark {
+            background: #b58863;
+        }
+
+        .cell.valid-move {
+            background: #7bed9f !important;
+            box-shadow: inset 0 0 0 3px #2ed573;
+        }
+
+        .cell.valid-move:active {
+            background: #2ed573 !important;
+        }
+
+        .player {
+            color: #0066ff;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .enemy {
+            color: #ff3838;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .game-over.show {
+            display: flex;
+        }
+
+        .game-over-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 90%;
+        }
+
+        .game-over h2 {
+            font-size: 36px;
+            color: #ff3838;
+            margin-bottom: 20px;
+        }
+
+        .final-score {
+            font-size: 48px;
+            color: #667eea;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .restart-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s;
+        }
+
+        .restart-btn:hover {
+            background: #764ba2;
+            transform: scale(1.05);
+        }
+
+        .restart-btn:active {
+            transform: scale(0.95);
+        }
+
+        .legend {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-icon {
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>♛ 체스 서바이벌</h1>
+            <div class="score" id="score">0</div>
+            <div id="itemStatus" style="margin-top: 10px; font-size: 18px; color: #666;"></div>
+        </div>
+
+        <div class="board" id="board"></div>
+
+        <div class="status" id="status">
+            적을 피해 생존하세요!
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <span class="legend-icon" style="color: #0066ff;">♛</span>
+                <span>플레이어</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-icon" style="color: #ff3838;">♜</span>
+                <span>적</span>
+            </div>
+            <div class="legend-item">
+                <span style="width: 20px; height: 20px; background: #7bed9f; border-radius: 3px;"></span>
+                <span>이동 가능</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <div class="game-over-content">
+            <h2>게임 오버!</h2>
+            <div id="gameOverReason"></div>
+            <div class="final-score" id="finalScore">0</div>
+            <button class="restart-btn" onclick="restartGame()">다시 시작</button>
+        </div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 5;
+        const PIECES = {
+            QUEEN: '♛',
+            KNIGHT: '♞',
+            BISHOP: '♝',
+            ROOK: '♜'
+        };
+
+        let board = [];
+        let player = { x: 0, y: 0, type: PIECES.QUEEN };
+        let enemies = [];
+        let score = 0;
+        let validMoves = [];
+        let currentItem = null; // 현재 보유중인 아이템
+        let shieldActive = false; // 방어막 활성화 여부
+        let showMoves = false; // 이동 가능 범위 표시 여부
+
+        function initGame() {
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
+            enemies = [];
+            score = 0;
+            currentItem = null;
+            shieldActive = false;
+            showMoves = false;
+            
+            // 플레이어 랜덤 배치
+            player.x = Math.floor(Math.random() * BOARD_SIZE);
+            player.y = Math.floor(Math.random() * BOARD_SIZE);
+            player.type = PIECES.QUEEN;
+            board[player.y][player.x] = { type: 'player', piece: player.type };
+
+            // 적 1개 생성
+            spawnEnemy();
+            
+            updateScore();
+            renderBoard();
+            updateStatus('퀸을 터치하여 이동 가능한 칸을 확인하세요!');
+        }
+
+        function spawnEnemy() {
+            const emptySpots = [];
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    if (!board[y][x]) {
+                        emptySpots.push({ x, y });
+                    }
+                }
+            }
+
+            if (emptySpots.length === 0) {
+                gameOver('더 이상 빈 칸이 없습니다!');
+                return false;
+            }
+
+            const spot = emptySpots[Math.floor(Math.random() * emptySpots.length)];
+            const pieceTypes = [PIECES.KNIGHT, PIECES.BISHOP, PIECES.ROOK];
+            const pieceType = pieceTypes[Math.floor(Math.random() * pieceTypes.length)];
+            
+            const enemy = { x: spot.x, y: spot.y, type: pieceType };
+            enemies.push(enemy);
+            board[spot.y][spot.x] = { type: 'enemy', piece: pieceType };
+            
+            // 적 생성 후 10% 확률로 아이템 생성
+            spawnItem();
+            
+            return true;
+        }
+
+        function spawnItem() {
+            // 10% 확률
+            if (Math.random() > 0.1) return;
+            
+            const emptySpots = [];
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    if (!board[y][x]) {
+                        emptySpots.push({ x, y });
+                    }
+                }
+            }
+
+            if (emptySpots.length === 0) return;
+
+            const spot = emptySpots[Math.floor(Math.random() * emptySpots.length)];
+            board[spot.y][spot.x] = { type: 'item', item: 'shield' };
+        }
+
+        function getValidMoves(x, y, pieceType) {
+            const moves = [];
+            
+            if (pieceType === PIECES.QUEEN) {
+                // 퀸 이동 (8방향 무제한)
+                const directions = [
+                    [1, 0], [-1, 0], [0, 1], [0, -1],  // 상하좌우
+                    [1, 1], [1, -1], [-1, 1], [-1, -1]  // 대각선
+                ];
+                directions.forEach(([dx, dy]) => {
+                    for (let i = 1; i < BOARD_SIZE; i++) {
+                        const nx = x + dx * i;
+                        const ny = y + dy * i;
+                        if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE) {
+                            moves.push({ x: nx, y: ny });
+                            if (board[ny][nx]) break;
+                        } else break;
+                    }
+                });
+            } else if (pieceType === PIECES.KNIGHT) {
+                // 나이트 이동
+                const knightMoves = [
+                    [2, 1], [2, -1], [-2, 1], [-2, -1],
+                    [1, 2], [1, -2], [-1, 2], [-1, -2]
+                ];
+                knightMoves.forEach(([dx, dy]) => {
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE) {
+                        moves.push({ x: nx, y: ny });
+                    }
+                });
+            } else if (pieceType === PIECES.BISHOP) {
+                // 비숍 이동
+                const directions = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+                directions.forEach(([dx, dy]) => {
+                    for (let i = 1; i < BOARD_SIZE; i++) {
+                        const nx = x + dx * i;
+                        const ny = y + dy * i;
+                        if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE) {
+                            moves.push({ x: nx, y: ny });
+                            if (board[ny][nx]) break;
+                        } else break;
+                    }
+                });
+            } else if (pieceType === PIECES.ROOK) {
+                // 룩 이동
+                const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+                directions.forEach(([dx, dy]) => {
+                    for (let i = 1; i < BOARD_SIZE; i++) {
+                        const nx = x + dx * i;
+                        const ny = y + dy * i;
+                        if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE) {
+                            moves.push({ x: nx, y: ny });
+                            if (board[ny][nx]) break;
+                        } else break;
+                    }
+                });
+            }
+            
+            return moves;
+        }
+
+        function isUnderAttack(x, y) {
+            for (let enemy of enemies) {
+                const attackMoves = getValidMoves(enemy.x, enemy.y, enemy.type);
+                if (attackMoves.some(move => move.x === x && move.y === y)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function toggleMoves() {
+            showMoves = !showMoves;
+            renderBoard();
+        }
+
+        function movePlayer(x, y) {
+            // 이동 범위 숨기기
+            showMoves = false;
+            
+            // 이전 위치 지우기
+            board[player.y][player.x] = null;
+            
+            // 목표 칸 확인
+            const targetCell = board[y][x];
+            
+            // 적을 잡았는지 확인
+            if (targetCell && targetCell.type === 'enemy') {
+                // 적 제거
+                enemies = enemies.filter(e => !(e.x === x && e.y === y));
+                updateStatus('적을 처치했습니다!');
+            }
+            
+            // 아이템 획득 확인
+            if (targetCell && targetCell.type === 'item') {
+                // 기존 아이템 효과 제거
+                currentItem = null;
+                shieldActive = false;
+                
+                // 새 아이템 획득
+                if (targetCell.item === 'shield') {
+                    currentItem = 'shield';
+                    shieldActive = true;
+                    updateStatus('🛡️ 방어막을 획득했습니다!');
+                }
+            }
+            
+            // 새 위치로 이동
+            player.x = x;
+            player.y = y;
+            board[y][x] = { type: 'player', piece: player.type };
+            
+            // 점수 증가
+            score++;
+            updateScore();
+            
+            // 공격 범위 체크
+            if (isUnderAttack(x, y)) {
+                if (shieldActive) {
+                    // 방어막으로 방어
+                    shieldActive = false;
+                    currentItem = null;
+                    updateStatus('🛡️ 방어막이 공격을 막았습니다!');
+                } else {
+                    gameOver('적의 공격 범위로 이동했습니다!');
+                    return;
+                }
+            }
+            
+            // 새 적 생성
+            if (!spawnEnemy()) {
+                return;
+            }
+            
+            renderBoard();
+        }
+
+        function renderBoard() {
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+            
+            validMoves = getValidMoves(player.x, player.y, player.type);
+            
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell ' + ((x + y) % 2 === 0 ? 'light' : 'dark');
+                    
+                    const isValidMove = validMoves.some(move => move.x === x && move.y === y);
+                    
+                    // showMoves가 true일 때만 이동 가능 범위 표시
+                    if (isValidMove && showMoves) {
+                        cell.classList.add('valid-move');
+                        cell.onclick = () => movePlayer(x, y);
+                    }
+                    
+                    if (board[y][x]) {
+                        if (board[y][x].type === 'player') {
+                            // 플레이어 기물: 클릭하면 이동 범위 토글
+                            cell.textContent = board[y][x].piece;
+                            cell.classList.add(board[y][x].type);
+                            cell.onclick = () => toggleMoves();
+                            cell.style.cursor = 'pointer';
+                        } else if (board[y][x].type === 'item') {
+                            // 아이템 표시
+                            cell.textContent = '🛡️';
+                            cell.style.fontSize = 'clamp(24px, 6vw, 36px)';
+                        } else {
+                            // 적 기물
+                            cell.textContent = board[y][x].piece;
+                            cell.classList.add(board[y][x].type);
+                        }
+                    }
+                    
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        function updateScore() {
+            document.getElementById('score').textContent = score;
+            
+            // 아이템 상태 표시
+            const itemStatus = document.getElementById('itemStatus');
+            if (shieldActive) {
+                itemStatus.textContent = '🛡️ 방어막 보유중';
+                itemStatus.style.color = '#4CAF50';
+            } else {
+                itemStatus.textContent = '';
+            }
+        }
+
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+
+        function gameOver(reason) {
+            document.getElementById('gameOverReason').textContent = reason;
+            document.getElementById('finalScore').textContent = score + '점';
+            document.getElementById('gameOver').classList.add('show');
+        }
+
+        function restartGame() {
+            document.getElementById('gameOver').classList.remove('show');
+            initGame();
+        }
+
+        // 게임 시작
+        initGame();
+    </script>
+</body>
+</html>
